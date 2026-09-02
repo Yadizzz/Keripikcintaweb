@@ -1,0 +1,44 @@
+name: Apply UI customizations
+
+# When a freshly exported index.html is pushed (e.g. you upload a new Design
+# Canvas bundle), re-apply the hand-made UI customizations automatically and
+# commit the result back. Idempotent: if index.html is already patched, nothing
+# changes and no commit is made, so this never loops.
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apply-customizations
+  cancel-in-progress: false
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Re-apply customizations
+        run: node apply-customizations.js index.html
+
+      - name: Commit if changed
+        run: |
+          if [ -n "$(git status --porcelain index.html)" ]; then
+            git config user.name "kcmh-customizer[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add index.html
+            git commit -m "chore: re-apply UI customizations (A1 cards) [skip ci]"
+            git push
+            echo "Customizations re-applied and pushed."
+          else
+            echo "index.html already patched — nothing to do."
+          fi
